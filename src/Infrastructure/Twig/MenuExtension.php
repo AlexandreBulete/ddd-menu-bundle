@@ -55,7 +55,10 @@ final class MenuExtension extends AbstractExtension implements ResetInterface
                         $links[] = $link;
                     }
                 }
-                $this->zones[$zone][] = ['title' => $menu->title, 'links' => $links];
+                // Every link gone (pages offline or deleted): nothing to show, not even the title.
+                if ($links !== []) {
+                    $this->zones[$zone][] = ['title' => $menu->title, 'links' => $links];
+                }
             }
         }
 
