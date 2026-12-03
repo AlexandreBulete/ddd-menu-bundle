@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace AlexandreBulete\DddMenuBundle\Infrastructure\Sylius\Grid;
 
 use AlexandreBulete\DddMenuBundle\Infrastructure\Sylius\Resource\MenuResource;
+use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
+use AlexandreBulete\DddSyliusBundle\Grid\LocaleFilter;
+use AlexandreBulete\DddSyliusBundle\Grid\TranslationsField;
 use Sylius\Bundle\GridBundle\Builder\Action\CreateAction;
 use Sylius\Bundle\GridBundle\Builder\Action\DeleteAction;
 use Sylius\Bundle\GridBundle\Builder\Action\UpdateAction;
@@ -23,8 +26,20 @@ final class MenuGrid
 {
     public const string NAME = 'menu_menu';
 
+    public function __construct(
+        private readonly ?LocalesInterface $locales = null,
+    ) {}
+
     public function __invoke(GridBuilderInterface $gridBuilder): void
     {
+        // Languages only where there is a choice of them: the default one
+        // unless filtered, each menu with a badge per other language.
+        if ($this->locales?->isMultilingual() === true) {
+            $gridBuilder
+                ->addFilter(LocaleFilter::create($this->locales, 'menu.locale'))
+                ->addField(StringField::create('locale')->setLabel('menu.locale')->setPosition(100))
+                ->addField(TranslationsField::create('menu_admin_menu_update')->setPosition(101));
+        }
         $gridBuilder
             ->setProvider(MenuGridProvider::class)
             ->orderBy('zone', 'asc')

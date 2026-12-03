@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AlexandreBulete\DddMenuBundle;
 
 use AlexandreBulete\DddMenuBundle\Infrastructure\Config\ConfiguredZoneCatalog;
+use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Type\LocaleType;
 use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Type\MenuIdType;
 use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Type\MenuItemsType;
 use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Type\ZoneType;
@@ -92,7 +93,7 @@ final class DddMenuBundle extends AbstractBundle
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $builder->prependExtensionConfig('doctrine', [
-            'dbal' => ['types' => [MenuIdType::NAME => MenuIdType::class, ZoneType::NAME => ZoneType::class, MenuItemsType::NAME => MenuItemsType::class]],
+            'dbal' => ['types' => [MenuIdType::NAME => MenuIdType::class, ZoneType::NAME => ZoneType::class, MenuItemsType::NAME => MenuItemsType::class, LocaleType::NAME => LocaleType::class]],
             'orm' => [
                 'mappings' => [
                     'Menu' => [

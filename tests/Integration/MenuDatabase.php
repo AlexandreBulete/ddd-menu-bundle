@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace AlexandreBulete\DddMenuBundle\Tests\Integration;
 
+use AlexandreBulete\DddDoctrineBridge\Locale\LocaleColumnDefault;
+use AlexandreBulete\DddMenuBundle\Domain\Model\Menu;
 use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Migrations\Version20261127100000;
+use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Migrations\Version20261204100000;
+use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Type\LocaleType;
 use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Type\MenuIdType;
 use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Type\MenuItemsType;
 use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Type\ZoneType;
@@ -13,7 +17,9 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\DBAL\Types\Type;
+use Doctrine\Common\EventManager;
 use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\Events;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\Driver\SimplifiedXmlDriver;
 use Doctrine\ORM\ORMSetup;
@@ -25,9 +31,11 @@ use Psr\Log\NullLogger;
  */
 final class MenuDatabase
 {
+    public const string DEFAULT_LOCALE = 'fr';
+
     public static function migrated(): EntityManagerInterface
     {
-        foreach ([MenuIdType::NAME => MenuIdType::class, ZoneType::NAME => ZoneType::class, MenuItemsType::NAME => MenuItemsType::class] as $name => $class) {
+        foreach ([MenuIdType::NAME => MenuIdType::class, ZoneType::NAME => ZoneType::class, MenuItemsType::NAME => MenuItemsType::class, LocaleType::NAME => LocaleType::class] as $name => $class) {
             if (!Type::hasType($name)) {
                 Type::addType($name, $class);
             }
@@ -47,8 +55,10 @@ final class MenuDatabase
         }
 
         // What `doctrine:migrations:migrate` does for a Schema API migration.
-        foreach ([Version20261127100000::class] as $class) {
-            $migration = new $class($connection, new NullLogger());
+        foreach ([
+            new Version20261127100000($connection, new NullLogger()),
+            new Version20261204100000($connection, new NullLogger(), self::DEFAULT_LOCALE),
+        ] as $migration) {
             $from = $schemaManager->introspectSchema();
             $to = clone $from;
             $migration->up($to);
@@ -57,7 +67,10 @@ final class MenuDatabase
             }
         }
 
-        return new EntityManager($connection, $config);
+        $events = new EventManager();
+        $events->addEventListener(Events::loadClassMetadata, new LocaleColumnDefault(self::DEFAULT_LOCALE, [Menu::class]));
+
+        return new EntityManager($connection, $config, $events);
     }
 
     private static function connect(Configuration $config): Connection

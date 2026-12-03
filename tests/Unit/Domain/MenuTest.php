@@ -7,6 +7,7 @@ namespace AlexandreBulete\DddMenuBundle\Tests\Unit\Domain;
 use AlexandreBulete\DddMenuBundle\Domain\Event\MenuCreated;
 use AlexandreBulete\DddMenuBundle\Domain\Event\MenuItemsChanged;
 use AlexandreBulete\DddMenuBundle\Domain\Event\MenuMoved;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 use AlexandreBulete\DddMenuBundle\Domain\Model\Menu;
 use AlexandreBulete\DddMenuBundle\Domain\ValueObject\LinkTarget;
 use AlexandreBulete\DddMenuBundle\Domain\ValueObject\MenuId;
@@ -23,7 +24,7 @@ final class MenuTest extends TestCase
     {
         $at = new \DateTimeImmutable('2026-11-27 10:00:00');
         $later = $at->modify('+1 hour');
-        $menu = Menu::create(MenuId::generate(), Zone::fromString('footer'), ' Légal ', 0, $at);
+        $menu = Menu::create(MenuId::generate(), Zone::fromString('footer'), ' Légal ', 0, $at, LocaleVO::fromString('fr'));
         self::assertSame('Légal', $menu->title);
         self::assertInstanceOf(MenuCreated::class, $menu->releaseEvents()[0]);
 

@@ -16,6 +16,9 @@ use AlexandreBulete\DddMenuBundle\Infrastructure\Sylius\State\Provider\MenuItemP
 use AlexandreBulete\DddMenuBundle\Infrastructure\Symfony\Form\MenuType;
 use AlexandreBulete\DddSyliusBundle\Admin\View\AdminRecordInterface;
 use AlexandreBulete\DddSyliusBundle\Admin\View\StatusBadge;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslatableResourceInterface;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslationBadge;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslationVersion;
 use Sylius\Resource\Metadata\AsResource;
 use Sylius\Resource\Metadata\Create;
 use Sylius\Resource\Metadata\Delete;
@@ -45,7 +48,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         new Index(grid: MenuGrid::NAME),
     ],
 )]
-final class MenuResource implements ResourceInterface, AdminRecordInterface
+final class MenuResource implements ResourceInterface, AdminRecordInterface, TranslatableResourceInterface
 {
     public const string URL_CHOICE = LinkTarget::URL;
 
@@ -65,11 +68,34 @@ final class MenuResource implements ResourceInterface, AdminRecordInterface
         public ?string $zoneLabel = null,
         public int $itemCount = 0,
         public ?\DateTimeImmutable $updatedAt = null,
+        public ?string $locale = null,
+        // The translations card and the list's badges, when the site has several languages.
+        /** @var list<TranslationVersion> */
+        public array $versions = [],
+        /** @var list<string> */
+        public array $missingLocales = [],
+        /** @var list<TranslationBadge> */
+        public array $translations = [],
     ) {}
 
     public function getId(): ?AbstractUid
     {
         return $this->id;
+    }
+
+    public function translationSubjectId(): ?string
+    {
+        return $this->id === null ? null : (string) $this->id;
+    }
+
+    public function translationVersions(): array
+    {
+        return $this->versions;
+    }
+
+    public function missingLocales(): array
+    {
+        return $this->missingLocales;
     }
 
     /**
@@ -137,6 +163,7 @@ final class MenuResource implements ResourceInterface, AdminRecordInterface
             zoneLabel: $zoneLabel ?? $menu->zone->value(),
             itemCount: count($items),
             updatedAt: $menu->updatedAt,
+            locale: $menu->locale->value(),
         );
     }
 

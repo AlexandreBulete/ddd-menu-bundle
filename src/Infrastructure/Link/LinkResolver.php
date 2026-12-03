@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AlexandreBulete\DddMenuBundle\Infrastructure\Link;
 
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 use AlexandreBulete\DddMenuBundle\Domain\ValueObject\LinkTarget;
 use AlexandreBulete\DddMenuBundle\Domain\ValueObject\MenuItem;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
@@ -29,14 +30,21 @@ final class LinkResolver
         }
     }
 
-    public function resolve(MenuItem $item): ?ResolvedLink
+    /**
+     * In the menu's language when given: a localized source then leads to its
+     * version in that language.
+     */
+    public function resolve(MenuItem $item, ?LocaleVO $locale = null): ?ResolvedLink
     {
         $target = $item->target;
         if ($target->isUrl()) {
             return new ResolvedLink((string) $item->label, $target->reference, preg_match('~^https?://~i', $target->reference) === 1);
         }
 
-        $link = ($this->sources[$target->kind] ?? null)?->resolve($target->reference);
+        $source = $this->sources[$target->kind] ?? null;
+        $link = $source instanceof LocalizedLinkSourceInterface && $locale !== null
+            ? $source->resolveIn($target->reference, $locale)
+            : $source?->resolve($target->reference);
         if ($link === null) {
             return null;
         }

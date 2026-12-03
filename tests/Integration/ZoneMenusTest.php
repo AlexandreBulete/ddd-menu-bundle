@@ -4,7 +4,15 @@ declare(strict_types=1);
 
 namespace AlexandreBulete\DddMenuBundle\Tests\Integration;
 
+use AlexandreBulete\DddFoundation\Domain\Exception\Translation\HasTranslationsException;
+use AlexandreBulete\DddFoundation\Domain\Exception\Translation\TranslationExistsException;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
+use AlexandreBulete\DddFoundation\Infrastructure\Locale\ConfiguredLocales;
 use AlexandreBulete\DddMenuBundle\Application\Command\CreateMenu\CreateMenuCommand;
+use AlexandreBulete\DddMenuBundle\Application\Command\DeleteMenu\DeleteMenuCommand;
+use AlexandreBulete\DddMenuBundle\Application\Command\DeleteMenu\DeleteMenuHandler;
+use AlexandreBulete\DddMenuBundle\Application\Command\TranslateMenu\TranslateMenuCommand;
+use AlexandreBulete\DddMenuBundle\Application\Command\TranslateMenu\TranslateMenuHandler;
 use AlexandreBulete\DddMenuBundle\Application\Command\CreateMenu\CreateMenuHandler;
 use AlexandreBulete\DddMenuBundle\Application\Command\MoveMenu\MoveMenuCommand;
 use AlexandreBulete\DddMenuBundle\Application\Command\MoveMenu\MoveMenuHandler;
@@ -29,6 +37,7 @@ final class ZoneMenusTest extends TestCase
     private DoctrineMenuRepository $menus;
     private ZoneGuard $guard;
     private MockClock $clock;
+    private ConfiguredLocales $locales;
 
     protected function setUp(): void
     {
@@ -39,6 +48,7 @@ final class ZoneMenusTest extends TestCase
             'footer' => ['label' => 'Footer', 'single' => false],
         ]));
         $this->clock = new MockClock('2026-11-27 10:00:00');
+        $this->locales = new ConfiguredLocales(['fr', 'en'], 'fr');
     }
 
     protected function tearDown(): void
@@ -56,7 +66,7 @@ final class ZoneMenusTest extends TestCase
         ]);
         $this->em->clear();
 
-        $menus = $this->menus->inZone(Zone::fromString('footer'));
+        $menus = $this->menus->inZone(Zone::fromString('footer'), LocaleVO::fromString('fr'));
         self::assertSame(['Le site', 'Légal'], array_map(static fn (Menu $m): string => $m->title, $menus));
         self::assertSame(['Accueil', 'Contact'], array_map(static fn (MenuItem $i): ?string => $i->label, $menus[0]->items));
         self::assertSame('/a-propos#contact', $menus[0]->items[1]->target->reference);
@@ -85,11 +95,65 @@ final class ZoneMenusTest extends TestCase
         $this->create('sidebar', 'Ailleurs', 0);
     }
 
+    #[Test]
+    public function a_menu_has_a_version_per_language_in_its_zone(): void
+    {
+        $main = $this->create('main', '', 0, [new MenuItem(new LinkTarget('route', 'home'), 'Accueil')]);
+        $english = $this->translate($main, 'en');
+        $this->em->clear();
+
+        self::assertTrue($english->originalId()->equals($main->id));
+        self::assertSame('main', $english->zone->value());
+        self::assertSame('Accueil', $english->items[0]->label);
+        self::assertSame([(string) $main->id], array_map(static fn (Menu $m): string => (string) $m->id, $this->menus->inZone(Zone::fromString('main'), LocaleVO::fromString('fr'))));
+        self::assertSame([(string) $english->id], array_map(static fn (Menu $m): string => (string) $m->id, $this->menus->inZone(Zone::fromString('main'), LocaleVO::fromString('en'))));
+        self::assertSame(['fr', 'en'], array_map(static fn (Menu $m): string => $m->locale->value(), $this->menus->versionsOfEach([$main->id])[(string) $main->id]));
+
+        $this->expectException(TranslationExistsException::class);
+        $this->translate($english, 'en');
+    }
+
+    #[Test]
+    public function a_single_zone_holds_one_menu_per_language(): void
+    {
+        $this->create('main', '', 0);
+        $english = $this->create('main', 'Main', 0, locale: 'en');
+        self::assertSame('en', $english->locale->value());
+
+        $this->expectException(ZoneTakenException::class);
+        $this->create('main', 'Other', 0, locale: 'en');
+    }
+
+    #[Test]
+    public function an_original_goes_after_its_translations(): void
+    {
+        $footer = $this->create('footer', 'Légal', 0);
+        $english = $this->translate($footer, 'en');
+        $delete = new DeleteMenuHandler($this->menus);
+
+        try {
+            $delete(new DeleteMenuCommand($footer->id));
+            self::fail('Expected the original to be kept while translated.');
+        } catch (HasTranslationsException $e) {
+            self::assertSame(['en'], $e->locales);
+        }
+
+        $delete(new DeleteMenuCommand($english->id));
+        $delete(new DeleteMenuCommand($footer->id));
+        $this->em->clear();
+        self::assertNull($this->menus->findById($footer->id));
+    }
+
+    private function translate(Menu $menu, string $locale): Menu
+    {
+        return (new TranslateMenuHandler($this->menus, $this->guard, $this->locales, $this->clock))(new TranslateMenuCommand($menu->id, LocaleVO::fromString($locale)));
+    }
+
     /**
      * @param list<MenuItem> $items
      */
-    private function create(string $zone, string $title, int $position, array $items = []): Menu
+    private function create(string $zone, string $title, int $position, array $items = [], ?string $locale = null): Menu
     {
-        return (new CreateMenuHandler($this->menus, $this->guard, $this->clock))(new CreateMenuCommand(Zone::fromString($zone), $title, $position, $items));
+        return (new CreateMenuHandler($this->menus, $this->guard, $this->clock, $this->locales))(new CreateMenuCommand(Zone::fromString($zone), $title, $position, $items, $locale === null ? null : LocaleVO::fromString($locale)));
     }
 }

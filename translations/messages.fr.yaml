@@ -1,7 +1,9 @@
 menu:
+    locale: Langue
     section:
         menu: "Le menu"
         placement: "Emplacement"
+        translations: Traductions
     ui:
         menus: Menus
         menu: menu

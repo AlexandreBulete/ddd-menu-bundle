@@ -7,6 +7,9 @@
         <indexes>
             <index name="idx_menu_zone" columns="zone,position"/>
         </indexes>
+        <unique-constraints>
+            <unique-constraint name="uniq_menu_translation" columns="translation_of,locale"/>
+        </unique-constraints>
         <id name="id" type="menu_id"/>
         <field name="zone" type="menu_zone" length="50"/>
         <field name="title" type="string" length="100"/>
@@ -14,5 +17,7 @@
         <field name="items" type="menu_items"/>
         <field name="createdAt" type="datetime_immutable" column="created_at"/>
         <field name="updatedAt" type="datetime_immutable" column="updated_at"/>
+        <field name="locale" type="menu_locale" length="12"/>
+        <field name="translationOf" type="menu_id" column="translation_of" nullable="true"/>
     </entity>
 </doctrine-mapping>

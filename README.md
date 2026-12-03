@@ -11,14 +11,15 @@ composer require alexandrebulete/ddd-menu-bundle
 bin/console doctrine:migrations:migrate
 ```
 
-The Flex recipe registers the bundle. The `menu` table comes with the
-bundle's own migration.
+The Flex recipe registers the bundle and imports its back-office routes
+(`@DddMenuBundle/config/routes.php`: translating a menu). The `menu` table
+comes with the bundle's own migration.
 
 ## Model
 
 | Aggregate | Holds |
 |---|---|
-| `Menu` | zone, title, position in its zone, ordered links, created and last updated |
+| `Menu` | zone, title, position in its zone, ordered links, language, the original it translates, created and last updated |
 
 - A **zone** is where a template prints menus (`main`, `footer`). The
   application declares them; a **single** zone holds one menu (a main
@@ -36,10 +37,34 @@ bundle's own migration.
 
 Commands: `CreateMenu`, `RenameMenu`, `MoveMenu` (zone, position),
 `ChangeMenuItems` (replaces the links: adding, removing and reordering are
-one intent), `DeleteMenu`.
+one intent), `TranslateMenu`, `DeleteMenu`.
 
-Queries: `FindMenus`, `FindMenu` (back office), `FindZoneMenus`
-(`#[PublicAccess]`).
+Queries: `FindMenus`, `FindMenu`, `FindMenuVersions`, `FindVersionsOfMenus`
+(back office), `FindZoneMenus` (`#[PublicAccess]`).
+
+## Languages
+
+One menu per language, as in ddd-page-bundle: a translation is another menu,
+in another language, pointing to its original (`translationOf`). Nothing
+changes on a site in one language (`LocalesInterface`).
+
+- `TranslateMenu` copies a menu into a language the site is written in, in
+  the same zone and rank, with the same title and links, to rewrite. One
+  version per language; a **single** zone holds one menu per language.
+- `menus()` and `menu_links()` print the menus of the request's language.
+- A link to a destination that exists in several languages leads to its
+  version in the menu's language, when the source implements
+  `LocalizedLinkSourceInterface` (`resolveIn()`); `null` leaves it out (no
+  version online in that language). The labels of `menu.routes` go through
+  the translator in that language.
+- An original with translations cannot be deleted before them.
+- In the back office, with several languages (ddd-sylius-bundle): the list
+  shows the default language unless filtered, with a badge per other
+  language; the form shows the language being edited and a translations
+  card.
+
+The migration gives existing menus the site's default language
+(`%kernel.default_locale%`).
 
 ## Configuration
 
@@ -93,7 +118,9 @@ final readonly class PageLinkSource implements LinkSourceInterface
 ```
 
 Return `null` from `resolve()` for anything a visitor must not reach: the
-link is then left out.
+link is then left out. A source whose destinations have a version per
+language implements `LocalizedLinkSourceInterface` instead, and returns the
+version in the menu's language from `resolveIn()`.
 
 ## Seams
 

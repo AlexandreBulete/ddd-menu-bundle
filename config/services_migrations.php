@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Migrations\Version20261127100000;
+use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\Migrations\Version20261204100000;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 /**
@@ -15,7 +16,7 @@ return static function (ContainerConfigurator $container): void {
         ->autowire()
         ->tag('doctrine_migrations.migration');
 
-    foreach ([Version20261127100000::class] as $migration) {
-        $services->set($migration);
-    }
+    $services->set(Version20261127100000::class);
+    // Gives the menus there are the site's language.
+    $services->set(Version20261204100000::class)->arg('$defaultLocale', '%kernel.default_locale%');
 };

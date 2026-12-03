@@ -24,7 +24,7 @@ final readonly class MoveMenuHandler
     {
         $menu = $this->menus->findById($command->id)
             ?? throw new EntityNotFoundException(Menu::class, $command->id);
-        $this->zones->assertCanHold($command->zone, $menu->id);
+        $this->zones->assertCanHold($command->zone, $menu->locale, $menu->id);
         $menu->move($command->zone, $command->position, $this->clock->now());
         $this->menus->save($menu);
 

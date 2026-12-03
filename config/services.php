@@ -8,6 +8,8 @@ use AlexandreBulete\DddMenuBundle\Domain\Service\ZoneCatalogInterface;
 use AlexandreBulete\DddMenuBundle\Infrastructure\Config\ConfiguredZoneCatalog;
 use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\DoctrineMenuRepository;
 use AlexandreBulete\DddMenuBundle\Infrastructure\Doctrine\ImmediateEventPublisher;
+use AlexandreBulete\DddDoctrineBridge\Locale\LocaleColumnDefault;
+use AlexandreBulete\DddMenuBundle\Domain\Model\Menu;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 return static function (ContainerConfigurator $container): void {
@@ -37,4 +39,8 @@ return static function (ContainerConfigurator $container): void {
     $services->alias(MenuRepositoryInterface::class, DoctrineMenuRepository::class);
     $services->alias(DomainEventPublisherInterface::class, ImmediateEventPublisher::class);
     $services->alias(ZoneCatalogInterface::class, ConfiguredZoneCatalog::class);
+
+    $services->set('ddd_menu.locale_column_default', LocaleColumnDefault::class)
+        ->args(['%kernel.default_locale%', [Menu::class]])
+        ->tag('doctrine.event_listener', ['event' => 'loadClassMetadata']);
 };
